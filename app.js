@@ -1,0 +1,292 @@
+const form = document.querySelector("#greeting-form");
+const guide = document.querySelector("#guide");
+const guideTip = document.querySelector("#guide-tip");
+const createSection = document.querySelector("#create");
+const formSteps = [...form.querySelectorAll(".form-step")];
+const formatNote = document.querySelector("#format-note");
+const generateButton = document.querySelector("#generate-button");
+const formError = document.querySelector("#form-error");
+const result = document.querySelector("#result");
+const resultFormat = document.querySelector("#result-format");
+const output = document.querySelector("#greeting-output");
+const generationStatus = document.querySelector("#generation-status");
+const downloadLink = document.querySelector("#download-link");
+const copyButton = document.querySelector("#copy-button");
+const copyStatus = document.querySelector("#copy-status");
+const editButton = document.querySelector("#edit-button");
+const soundToggle = document.querySelector("#sound-toggle");
+const soundStatus = document.querySelector("#sound-status");
+const generationEndpoint = document.querySelector('meta[name="generation-endpoint"]').content.trim();
+
+const formatDetails = {
+  postcard: {
+    button: "Создать открытку",
+    note: "Сделаем живую GIF-открытку с вашей историей.",
+    label: "Анимированная GIF-открытка"
+  },
+  video: {
+    button: "Создать видео",
+    note: "Подготовим персональное видео, которое можно будет скачать.",
+    label: "Персональное новогоднее видео"
+  }
+};
+
+const fieldTips = {
+  format: "Для начала выбери подарок: открытка или видео. Я пока поправлю шапку.",
+  name: "Тут укажи имя того, кого хочешь поздравить. Не волнуйся, я проверю, чтобы не перепутать буквы.",
+  relation: "А кем тебе приходится этот человек? Мне важно знать, кому передавать привет.",
+  character: "Выбирай, кто появится в истории: я, Снегурочка или кто-то из нашей сказочной команды.",
+  scene: "Расскажи, где мы окажемся и что будет происходить. Горячий источник посреди леса? Записываю!",
+  wish: "Что пожелать? Пиши от души — у меня в мешке найдётся место для самых смелых мечтаний.",
+  mood: "И каким будет поздравление: душевным, смешным или совсем сказочным?"
+};
+
+function selectedFormat() {
+  return new FormData(form).get("format");
+}
+
+function updateFormat() {
+  const format = selectedFormat();
+  const details = formatDetails[format];
+  form.querySelectorAll(".format-option").forEach((option) => {
+    option.classList.toggle("is-selected", option.querySelector("input").value === format);
+  });
+  if (details) {
+    generateButton.innerHTML = `${details.button} <span aria-hidden="true">↗</span>`;
+    formatNote.textContent = details.note;
+  } else {
+    generateButton.innerHTML = 'Сначала выбери формат <span aria-hidden="true">↗</span>';
+    formatNote.textContent = "Сначала выбери, какой подарок мы будем готовить.";
+  }
+}
+
+function updateGuideStop() {
+  const createTop = createSection.getBoundingClientRect().top + window.scrollY;
+  if (window.scrollY < createTop - window.innerHeight * 0.55) {
+    guide.dataset.stop = "0";
+    guide.dataset.vertical = "top";
+    return;
+  }
+
+  const marker = window.innerHeight * 0.35;
+  const visibleStep = formSteps.find((step) => {
+    const bounds = step.getBoundingClientRect();
+    return bounds.top <= marker && bounds.bottom > marker;
+  }) || formSteps.find((step) => step.getBoundingClientRect().top > marker)
+    || formSteps[formSteps.length - 1];
+  guide.dataset.stop = visibleStep?.dataset.guideStop ?? "4";
+  const focusedField = form.contains(document.activeElement)
+    ? document.activeElement
+    : visibleStep;
+  const anchor = focusedField?.getBoundingClientRect();
+  guide.dataset.vertical = anchor && anchor.top > window.innerHeight * 0.5 ? "top" : "bottom";
+}
+
+function setGuideTip(fieldName) {
+  if (fieldName === "format") {
+    const format = selectedFormat();
+    guideTip.textContent = format === "video"
+      ? "Ого, будет целый фильм! Теперь давай узнаем, кого поздравляем."
+      : format === "postcard"
+        ? "Отличный выбор! Такая открытка будет только у вашего человека."
+        : fieldTips.format;
+    return;
+  }
+  guideTip.textContent = fieldTips[fieldName] || fieldTips.format;
+}
+
+function updateGuide(event) {
+  if (event?.target?.name === "format") updateFormat();
+
+  if (event?.target?.name && fieldTips[event.target.name]) {
+    setGuideTip(event.target.name);
+  }
+
+  updateGuideStop();
+}
+
+function makePrompt(data) {
+  const format = data.get("format");
+  const formatName = formatDetails[format].label;
+  const wish = data.get("wish").trim();
+  return [
+    `Создай уникальное новогоднее поздравление в формате: ${formatName}.`,
+    `Поздравление для: ${data.get("name").trim()} (${data.get("relation")}).`,
+    `Главный герой: ${data.get("character")}.`,
+    `Сюжет и место действия: ${data.get("scene").trim()}`,
+    wish ? `Особое пожелание: ${wish}.` : "",
+    `Настроение: ${data.get("mood")}.`,
+    "Придумай оригинальную сцену и текст с нуля, учитывая все детали запроса. Не используй готовые шаблонные поздравления."
+  ].filter(Boolean).join("\n\n");
+}
+
+function showResult(format, prompt) {
+  resultFormat.textContent = formatDetails[format].label;
+  output.textContent = prompt;
+  generationStatus.textContent = "";
+  copyStatus.textContent = "";
+  downloadLink.hidden = true;
+  result.hidden = false;
+  result.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function requestMedia(payload) {
+  const response = await fetch(generationEndpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) {
+    throw new Error(`Сервис генерации ответил с ошибкой (${response.status}).`);
+  }
+
+  let media;
+  try {
+    media = await response.json();
+  } catch {
+    throw new Error("Сервис генерации вернул ответ в неподдерживаемом формате.");
+  }
+
+  if (typeof media.downloadUrl !== "string" || !media.downloadUrl.trim()) {
+    throw new Error("Сервис не вернул ссылку на готовый файл.");
+  }
+
+  const fileUrl = new URL(media.downloadUrl, window.location.href);
+  if (!["http:", "https:"].includes(fileUrl.protocol)) {
+    throw new Error("Сервис вернул небезопасную ссылку на файл.");
+  }
+
+  downloadLink.href = fileUrl.href;
+  downloadLink.download = formatDetails[payload.format].label.toLowerCase().replaceAll(" ", "-");
+  downloadLink.hidden = false;
+  generationStatus.textContent = "Готово. Файл можно скачать.";
+}
+
+form.addEventListener("input", updateGuide);
+form.addEventListener("change", updateGuide);
+form.addEventListener("focusin", (event) => {
+  if (event.target.name) setGuideTip(event.target.name);
+  updateGuideStop();
+});
+window.addEventListener("scroll", () => requestAnimationFrame(updateGuideStop), { passive: true });
+window.addEventListener("resize", updateGuideStop);
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  formError.hidden = true;
+  if (!form.reportValidity()) return;
+
+  const data = new FormData(form);
+  const payload = {
+    format: data.get("format"),
+    recipientName: data.get("name").trim(),
+    relation: data.get("relation"),
+    character: data.get("character"),
+    scene: data.get("scene").trim(),
+    wish: data.get("wish").trim(),
+    mood: data.get("mood"),
+    prompt: makePrompt(data)
+  };
+
+  showResult(payload.format, payload.prompt);
+  guide.hidden = true;
+
+  if (!generationEndpoint) {
+    generationStatus.textContent = "Запрос собран. ИИ-генерация GIF и видео пока не подключена: для готового файла нужен серверный API.";
+    guideTip.textContent = "Вот это история! Запрос готов. Как только подключим волшебный сервис, я смогу принести готовый файл.";
+    return;
+  }
+
+  generateButton.disabled = true;
+  generateButton.textContent = "Готовим ваше поздравление…";
+  generationStatus.textContent = "Отправляю запрос на создание. Это может занять несколько минут.";
+
+  try {
+    await requestMedia(payload);
+    guideTip.textContent = "Готово! Забирай файл и отправляй тому, кто тебе дорог.";
+  } catch (error) {
+    generationStatus.textContent = `Не получилось создать файл. ${error.message}`;
+    formError.textContent = "Запрос сохранён на странице. Попробуй ещё раз позже.";
+    formError.hidden = false;
+    guideTip.textContent = "Похоже, волшебная мастерская пока занята. Запрос остался на месте — попробуй ещё раз чуть позже.";
+  } finally {
+    generateButton.disabled = false;
+    updateFormat();
+  }
+});
+
+copyButton.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(output.innerText);
+    copyStatus.textContent = "Запрос скопирован.";
+  } catch {
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(output);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    copyStatus.textContent = "Текст выделен — скопируй его.";
+  }
+});
+
+editButton.addEventListener("click", () => {
+  result.hidden = true;
+  guide.hidden = false;
+  guideTip.textContent = fieldTips.format;
+  createSection.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+let audioContext;
+let musicTimer;
+let noteIndex = 0;
+const notes = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46];
+
+function playSoftNote() {
+  const oscillator = audioContext.createOscillator();
+  const volume = audioContext.createGain();
+  const now = audioContext.currentTime;
+
+  oscillator.type = "sine";
+  oscillator.frequency.value = notes[noteIndex % notes.length];
+  volume.gain.setValueAtTime(0.0001, now);
+  volume.gain.exponentialRampToValueAtTime(0.018, now + 0.08);
+  volume.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+  oscillator.connect(volume);
+  volume.connect(audioContext.destination);
+  oscillator.start(now);
+  oscillator.stop(now + 1.2);
+  noteIndex += 1;
+}
+
+soundToggle.addEventListener("click", async () => {
+  if (musicTimer) {
+    window.clearInterval(musicTimer);
+    musicTimer = undefined;
+    soundToggle.textContent = "Включить звук";
+    soundToggle.setAttribute("aria-pressed", "false");
+    soundStatus.textContent = "";
+    await audioContext?.suspend();
+    return;
+  }
+
+  if (!window.AudioContext) {
+    soundStatus.textContent = "Этот браузер не поддерживает звук.";
+    return;
+  }
+
+  try {
+    audioContext ||= new AudioContext();
+    await audioContext.resume();
+    playSoftNote();
+    musicTimer = window.setInterval(playSoftNote, 1900);
+    soundToggle.textContent = "Выключить звук";
+    soundToggle.setAttribute("aria-pressed", "true");
+    soundStatus.textContent = "";
+  } catch {
+    soundStatus.textContent = "Не удалось включить звук. Проверь разрешения браузера.";
+  }
+});
+
+updateFormat();
+updateGuideStop();
