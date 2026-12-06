@@ -17,6 +17,7 @@ const editButton = document.querySelector("#edit-button");
 const soundToggle = document.querySelector("#sound-toggle");
 const soundStatus = document.querySelector("#sound-status");
 const generationEndpoint = document.querySelector('meta[name="generation-endpoint"]').content.trim();
+let currentDownloadUrl;
 
 const formatDetails = {
   postcard: {
@@ -131,34 +132,43 @@ function showResult(format, prompt) {
 }
 
 async function requestMedia(payload) {
+  if (!generationEndpoint) {
+    throw new Error("Сервер генерации ещё не подключён.");
+  }
+
   const response = await fetch(generationEndpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(240000)
   });
 
   if (!response.ok) {
-    throw new Error(`Сервис генерации ответил с ошибкой (${response.status}).`);
+    let message = `Сервис генерации ответил с ошибкой (${response.status}).`;
+    try {
+      const error = await response.json();
+      if (typeof error.message === "string") message = error.message;
+    } catch {
+      // Keep the generic error when the service does not return JSON.
+    }
+    throw new Error(message);
   }
 
-  let media;
-  try {
-    media = await response.json();
-  } catch {
-    throw new Error("Сервис генерации вернул ответ в неподдерживаемом формате.");
+  const contentType = response.headers.get("content-type") || "";
+  const expectedType = payload.format === "postcard" ? "image/gif" : "video/mp4";
+  if (!contentType.includes(expectedType)) {
+    throw new Error("Сервис генерации вернул файл в неподдерживаемом формате.");
   }
 
-  if (typeof media.downloadUrl !== "string" || !media.downloadUrl.trim()) {
-    throw new Error("Сервис не вернул ссылку на готовый файл.");
-  }
+  const media = await response.blob();
+  if (!media.size) throw new Error("Сервис вернул пустой файл.");
 
-  const fileUrl = new URL(media.downloadUrl, window.location.href);
-  if (!["http:", "https:"].includes(fileUrl.protocol)) {
-    throw new Error("Сервис вернул небезопасную ссылку на файл.");
-  }
-
-  downloadLink.href = fileUrl.href;
-  downloadLink.download = formatDetails[payload.format].label.toLowerCase().replaceAll(" ", "-");
+  if (currentDownloadUrl) URL.revokeObjectURL(currentDownloadUrl);
+  currentDownloadUrl = URL.createObjectURL(media);
+  downloadLink.href = currentDownloadUrl;
+  downloadLink.download = payload.format === "postcard"
+    ? "novogodnyaya-otkrytka.gif"
+    : "novogodnee-pozdravlenie.mp4";
   downloadLink.hidden = false;
   generationStatus.textContent = "Готово. Файл можно скачать.";
 }
@@ -192,22 +202,18 @@ form.addEventListener("submit", async (event) => {
   showResult(payload.format, payload.prompt);
   guide.hidden = true;
 
-  if (!generationEndpoint) {
-    generationStatus.textContent = "Запрос собран. ИИ-генерация GIF и видео пока не подключена: для готового файла нужен серверный API.";
-    guideTip.textContent = "Вот это история! Запрос готов. Как только подключим волшебный сервис, я смогу принести готовый файл.";
-    return;
-  }
-
   generateButton.disabled = true;
   generateButton.textContent = "Готовим ваше поздравление…";
-  generationStatus.textContent = "Отправляю запрос на создание. Это может занять несколько минут.";
+  generationStatus.textContent = generationEndpoint
+    ? "Отправляю запрос на создание. Это может занять несколько минут."
+    : "Запрос собран, но сервер генерации ещё не подключён.";
 
   try {
     await requestMedia(payload);
     guideTip.textContent = "Готово! Забирай файл и отправляй тому, кто тебе дорог.";
   } catch (error) {
     generationStatus.textContent = `Не получилось создать файл. ${error.message}`;
-    formError.textContent = "Запрос сохранён на странице. Попробуй ещё раз позже.";
+    formError.textContent = "Запрос остался на странице. Проверь подключение сервера и попробуй ещё раз.";
     formError.hidden = false;
     guideTip.textContent = "Похоже, волшебная мастерская пока занята. Запрос остался на месте — попробуй ещё раз чуть позже.";
   } finally {
