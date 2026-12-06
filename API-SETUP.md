@@ -4,6 +4,11 @@ The Node.js service runs separately from GitHub Pages. It keeps the Gemini API
 key on the server, generates an MP4 with Gemini Omni Flash, and converts
 postcard requests to animated GIFs with FFmpeg.
 
+When no API endpoint is configured, the website uses a manual Gemini workflow:
+it builds a video prompt that the visitor can copy into the Gemini app, then
+the video is generated and downloaded there. A Gemini AI Pro subscription does
+not provide the API key or pay for API calls.
+
 ## Requirements
 
 - A Gemini API key with access to `gemini-omni-1.2-flash` and API billing

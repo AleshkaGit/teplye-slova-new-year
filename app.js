@@ -12,6 +12,7 @@ const output = document.querySelector("#greeting-output");
 const generationStatus = document.querySelector("#generation-status");
 const downloadLink = document.querySelector("#download-link");
 const copyButton = document.querySelector("#copy-button");
+const openGeminiLink = document.querySelector("#open-gemini-link");
 const copyStatus = document.querySelector("#copy-status");
 const editButton = document.querySelector("#edit-button");
 const soundToggle = document.querySelector("#sound-toggle");
@@ -23,12 +24,18 @@ const formatDetails = {
   postcard: {
     button: "Создать открытку",
     note: "Сделаем живую GIF-открытку с вашей историей.",
-    label: "Анимированная GIF-открытка"
+    label: "Анимированная GIF-открытка",
+    manualDetail: "Короткое видео в Gemini",
+    manualNote: "Без API Gemini скачает видео-открытку в формате MP4; GIF получится только при серверном подключении.",
+    manualLabel: "Видео-открытка (MP4)"
   },
   video: {
     button: "Создать видео",
     note: "Подготовим персональное видео, которое можно будет скачать.",
-    label: "Персональное новогоднее видео"
+    label: "Персональное новогоднее видео",
+    manualDetail: "Генерация в Gemini",
+    manualNote: "Скопируй промпт и сгенерируй видео в Gemini вручную.",
+    manualLabel: "Персональное новогоднее видео"
   }
 };
 
@@ -50,11 +57,15 @@ function updateFormat() {
   const format = selectedFormat();
   const details = formatDetails[format];
   form.querySelectorAll(".format-option").forEach((option) => {
-    option.classList.toggle("is-selected", option.querySelector("input").value === format);
+    const optionFormat = option.querySelector("input").value;
+    option.classList.toggle("is-selected", optionFormat === format);
+    option.querySelector(".format-option__detail").textContent = generationEndpoint
+      ? formatDetails[optionFormat].label
+      : formatDetails[optionFormat].manualDetail;
   });
   if (details) {
     generateButton.innerHTML = `${details.button} <span aria-hidden="true">↗</span>`;
-    formatNote.textContent = details.note;
+    formatNote.textContent = generationEndpoint ? details.note : details.manualNote;
   } else {
     generateButton.innerHTML = 'Сначала выбери формат <span aria-hidden="true">↗</span>';
     formatNote.textContent = "Сначала выбери, какой подарок мы будем готовить.";
@@ -108,25 +119,29 @@ function updateGuide(event) {
 
 function makePrompt(data) {
   const format = data.get("format");
-  const formatName = formatDetails[format].label;
   const wish = data.get("wish").trim();
   return [
-    `Создай уникальное новогоднее поздравление в формате: ${formatName}.`,
+    format === "postcard"
+      ? "Создай оригинальную короткую зацикленную новогоднюю видеосцену в стиле живой поздравительной открытки. Результат должен быть видео, которое можно скачать из Gemini; для GIF потребуется отдельная конвертация."
+      : "Создай оригинальное короткое персональное новогоднее видеопоздравление.",
     `Поздравление для: ${data.get("name").trim()} (${data.get("relation")}).`,
     `Главный герой: ${data.get("character")}.`,
     `Сюжет и место действия: ${data.get("scene").trim()}`,
     wish ? `Особое пожелание: ${wish}.` : "",
     `Настроение: ${data.get("mood")}.`,
-    "Придумай оригинальную сцену и текст с нуля, учитывая все детали запроса. Не используй готовые шаблонные поздравления."
+    "Сгенерируй цельный ролик примерно на 8–12 секунд в вертикальном формате 9:16. Герой произносит короткое доброе поздравление на русском языке, обращаясь к получателю по имени. Не добавляй субтитры, надписи, чужие имена или пожелания, которых нет в запросе. Придумай сцену и текст с нуля, без готового шаблона."
   ].filter(Boolean).join("\n\n");
 }
 
 function showResult(format, prompt) {
-  resultFormat.textContent = formatDetails[format].label;
+  resultFormat.textContent = generationEndpoint
+    ? formatDetails[format].label
+    : formatDetails[format].manualLabel;
   output.textContent = prompt;
   generationStatus.textContent = "";
   copyStatus.textContent = "";
   downloadLink.hidden = true;
+  openGeminiLink.hidden = Boolean(generationEndpoint);
   result.hidden = false;
   result.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -202,11 +217,15 @@ form.addEventListener("submit", async (event) => {
   showResult(payload.format, payload.prompt);
   guide.hidden = true;
 
+  if (!generationEndpoint) {
+    generationStatus.textContent = "Скопируй промпт, открой Gemini, вставь текст в чат и запусти создание видео. Готовый MP4 можно скачать в Gemini; вернуть файл сюда автоматически без API нельзя.";
+    guideTip.textContent = "Запрос готов! Скопируй его и открой Gemini — там можно сгенерировать и скачать видео.";
+    return;
+  }
+
   generateButton.disabled = true;
   generateButton.textContent = "Готовим ваше поздравление…";
-  generationStatus.textContent = generationEndpoint
-    ? "Отправляю запрос на создание. Это может занять несколько минут."
-    : "Запрос собран, но сервер генерации ещё не подключён.";
+  generationStatus.textContent = "Отправляю запрос на создание. Это может занять несколько минут.";
 
   try {
     await requestMedia(payload);
