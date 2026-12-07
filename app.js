@@ -1,52 +1,33 @@
 const form = document.querySelector("#greeting-form");
-const guide = document.querySelector("#guide");
-const guideTip = document.querySelector("#guide-tip");
-const createSection = document.querySelector("#create");
-const formSteps = [...form.querySelectorAll(".form-step")];
 const formatNote = document.querySelector("#format-note");
 const generateButton = document.querySelector("#generate-button");
-const formError = document.querySelector("#form-error");
-const result = document.querySelector("#result");
-const resultFormat = document.querySelector("#result-format");
-const output = document.querySelector("#greeting-output");
-const generationStatus = document.querySelector("#generation-status");
-const downloadLink = document.querySelector("#download-link");
-const copyButton = document.querySelector("#copy-button");
-const openGeminiLink = document.querySelector("#open-gemini-link");
-const copyStatus = document.querySelector("#copy-status");
-const editButton = document.querySelector("#edit-button");
+const orderDialog = document.querySelector("#order-dialog");
+const orderForm = document.querySelector("#order-form");
+const orderFormatLabel = document.querySelector("#order-format-label");
+const orderPrice = document.querySelector("#order-price");
+const customerEmail = document.querySelector("#customer-email");
+const orderSubmit = document.querySelector("#order-submit");
+const orderError = document.querySelector("#order-error");
+const closeOrderDialog = document.querySelector("#close-order-dialog");
+const paymentReturn = document.querySelector("#payment-return");
 const soundToggle = document.querySelector("#sound-toggle");
 const soundStatus = document.querySelector("#sound-status");
-const generationEndpoint = document.querySelector('meta[name="generation-endpoint"]').content.trim();
-let currentDownloadUrl;
+const orderEndpoint = document.querySelector('meta[name="order-endpoint"]').content.trim();
+let pendingOrder;
 
 const formatDetails = {
   postcard: {
     button: "Создать открытку",
-    note: "Сделаем живую GIF-открытку с вашей историей.",
+    note: "Персональная анимированная открытка — 99 ₽.",
     label: "Анимированная GIF-открытка",
-    manualDetail: "Короткое видео в Gemini",
-    manualNote: "Без API Gemini скачает видео-открытку в формате MP4; GIF получится только при серверном подключении.",
-    manualLabel: "Видео-открытка (MP4)"
+    price: 99
   },
   video: {
     button: "Создать видео",
-    note: "Подготовим персональное видео, которое можно будет скачать.",
+    note: "Персональное новогоднее видео — 299 ₽.",
     label: "Персональное новогоднее видео",
-    manualDetail: "Генерация в Gemini",
-    manualNote: "Скопируй промпт и сгенерируй видео в Gemini вручную.",
-    manualLabel: "Персональное новогоднее видео"
+    price: 299
   }
-};
-
-const fieldTips = {
-  format: "Для начала выбери подарок: открытка или видео. Я пока поправлю шапку.",
-  name: "Тут укажи имя того, кого хочешь поздравить. Не волнуйся, я проверю, чтобы не перепутать буквы.",
-  relation: "А кем тебе приходится этот человек? Мне важно знать, кому передавать привет.",
-  character: "Выбирай, кто появится в истории: я, Снегурочка или кто-то из нашей сказочной команды.",
-  scene: "Расскажи, где мы окажемся и что будет происходить. Горячий источник посреди леса? Записываю!",
-  wish: "Что пожелать? Пиши от души — у меня в мешке найдётся место для самых смелых мечтаний.",
-  mood: "И каким будет поздравление: душевным, смешным или совсем сказочным?"
 };
 
 function selectedFormat() {
@@ -59,207 +40,97 @@ function updateFormat() {
   form.querySelectorAll(".format-option").forEach((option) => {
     const optionFormat = option.querySelector("input").value;
     option.classList.toggle("is-selected", optionFormat === format);
-    option.querySelector(".format-option__detail").textContent = generationEndpoint
-      ? formatDetails[optionFormat].label
-      : formatDetails[optionFormat].manualDetail;
+    option.querySelector(".format-option__detail").textContent =
+      `${formatDetails[optionFormat].label} · ${formatDetails[optionFormat].price} ₽`;
   });
   if (details) {
-    generateButton.innerHTML = `${details.button} <span aria-hidden="true">↗</span>`;
-    formatNote.textContent = generationEndpoint ? details.note : details.manualNote;
+    generateButton.innerHTML = `${details.button} · ${details.price} ₽ <span aria-hidden="true">↗</span>`;
+    formatNote.textContent = details.note;
   } else {
     generateButton.innerHTML = 'Сначала выбери формат <span aria-hidden="true">↗</span>';
-    formatNote.textContent = "Сначала выбери, какой подарок мы будем готовить.";
+    formatNote.textContent = "Сначала выбери формат подарка.";
   }
 }
 
-function updateGuideStop() {
-  const createTop = createSection.getBoundingClientRect().top + window.scrollY;
-  if (window.scrollY < createTop - window.innerHeight * 0.55) {
-    guide.dataset.stop = "0";
-    guide.dataset.vertical = "top";
-    return;
-  }
-
-  const marker = window.innerHeight * 0.35;
-  const visibleStep = formSteps.find((step) => {
-    const bounds = step.getBoundingClientRect();
-    return bounds.top <= marker && bounds.bottom > marker;
-  }) || formSteps.find((step) => step.getBoundingClientRect().top > marker)
-    || formSteps[formSteps.length - 1];
-  guide.dataset.stop = visibleStep?.dataset.guideStop ?? "4";
-  const focusedField = form.contains(document.activeElement)
-    ? document.activeElement
-    : visibleStep;
-  const anchor = focusedField?.getBoundingClientRect();
-  guide.dataset.vertical = anchor && anchor.top > window.innerHeight * 0.5 ? "top" : "bottom";
-}
-
-function setGuideTip(fieldName) {
-  if (fieldName === "format") {
-    const format = selectedFormat();
-    guideTip.textContent = format === "video"
-      ? "Ого, будет целый фильм! Теперь давай узнаем, кого поздравляем."
-      : format === "postcard"
-        ? "Отличный выбор! Такая открытка будет только у вашего человека."
-        : fieldTips.format;
-    return;
-  }
-  guideTip.textContent = fieldTips[fieldName] || fieldTips.format;
-}
-
-function updateGuide(event) {
-  if (event?.target?.name === "format") updateFormat();
-
-  if (event?.target?.name && fieldTips[event.target.name]) {
-    setGuideTip(event.target.name);
-  }
-
-  updateGuideStop();
-}
-
-function makePrompt(data) {
-  const format = data.get("format");
-  const wish = data.get("wish").trim();
-  return [
-    format === "postcard"
-      ? "Создай оригинальную короткую зацикленную новогоднюю видеосцену в стиле живой поздравительной открытки. Результат должен быть видео, которое можно скачать из Gemini; для GIF потребуется отдельная конвертация."
-      : "Создай оригинальное короткое персональное новогоднее видеопоздравление.",
-    `Поздравление для: ${data.get("name").trim()} (${data.get("relation")}).`,
-    `Главный герой: ${data.get("character")}.`,
-    `Сюжет и место действия: ${data.get("scene").trim()}`,
-    wish ? `Особое пожелание: ${wish}.` : "",
-    `Настроение: ${data.get("mood")}.`,
-    "Сгенерируй цельный ролик примерно на 8–12 секунд в вертикальном формате 9:16. Герой произносит короткое доброе поздравление на русском языке, обращаясь к получателю по имени. Не добавляй субтитры, надписи, чужие имена или пожелания, которых нет в запросе. Придумай сцену и текст с нуля, без готового шаблона."
-  ].filter(Boolean).join("\n\n");
-}
-
-function showResult(format, prompt) {
-  resultFormat.textContent = generationEndpoint
-    ? formatDetails[format].label
-    : formatDetails[format].manualLabel;
-  output.textContent = prompt;
-  generationStatus.textContent = "";
-  copyStatus.textContent = "";
-  downloadLink.hidden = true;
-  openGeminiLink.hidden = Boolean(generationEndpoint);
-  result.hidden = false;
-  result.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-async function requestMedia(payload) {
-  if (!generationEndpoint) {
-    throw new Error("Сервер генерации ещё не подключён.");
-  }
-
-  const response = await fetch(generationEndpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(240000)
-  });
-
-  if (!response.ok) {
-    let message = `Сервис генерации ответил с ошибкой (${response.status}).`;
-    try {
-      const error = await response.json();
-      if (typeof error.message === "string") message = error.message;
-    } catch {
-      // Keep the generic error when the service does not return JSON.
-    }
-    throw new Error(message);
-  }
-
-  const contentType = response.headers.get("content-type") || "";
-  const expectedType = payload.format === "postcard" ? "image/gif" : "video/mp4";
-  if (!contentType.includes(expectedType)) {
-    throw new Error("Сервис генерации вернул файл в неподдерживаемом формате.");
-  }
-
-  const media = await response.blob();
-  if (!media.size) throw new Error("Сервис вернул пустой файл.");
-
-  if (currentDownloadUrl) URL.revokeObjectURL(currentDownloadUrl);
-  currentDownloadUrl = URL.createObjectURL(media);
-  downloadLink.href = currentDownloadUrl;
-  downloadLink.download = payload.format === "postcard"
-    ? "novogodnyaya-otkrytka.gif"
-    : "novogodnee-pozdravlenie.mp4";
-  downloadLink.hidden = false;
-  generationStatus.textContent = "Готово. Файл можно скачать.";
-}
-
-form.addEventListener("input", updateGuide);
-form.addEventListener("change", updateGuide);
-form.addEventListener("focusin", (event) => {
-  if (event.target.name) setGuideTip(event.target.name);
-  updateGuideStop();
+form.addEventListener("change", (event) => {
+  if (event.target.name === "format") updateFormat();
 });
-window.addEventListener("scroll", () => requestAnimationFrame(updateGuideStop), { passive: true });
-window.addEventListener("resize", updateGuideStop);
 
-form.addEventListener("submit", async (event) => {
+form.addEventListener("submit", (event) => {
   event.preventDefault();
-  formError.hidden = true;
   if (!form.reportValidity()) return;
 
   const data = new FormData(form);
-  const payload = {
-    format: data.get("format"),
+  const format = data.get("format");
+  pendingOrder = {
+    clientRequestId: crypto.randomUUID(),
+    format,
     recipientName: data.get("name").trim(),
     relation: data.get("relation"),
     character: data.get("character"),
     scene: data.get("scene").trim(),
     wish: data.get("wish").trim(),
-    mood: data.get("mood"),
-    prompt: makePrompt(data)
+    mood: data.get("mood")
   };
+  orderFormatLabel.textContent = formatDetails[format].label;
+  orderPrice.textContent = `${formatDetails[format].price} ₽`;
+  orderError.hidden = true;
+  customerEmail.value = "";
+  orderDialog.showModal();
+  customerEmail.focus();
+});
 
-  showResult(payload.format, payload.prompt);
-  guide.hidden = true;
-
-  if (!generationEndpoint) {
-    generationStatus.textContent = "Скопируй промпт, открой Gemini, вставь текст в чат и запусти создание видео. Готовый MP4 можно скачать в Gemini; вернуть файл сюда автоматически без API нельзя.";
-    guideTip.textContent = "Запрос готов! Скопируй его и открой Gemini — там можно сгенерировать и скачать видео.";
+orderForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  orderError.hidden = true;
+  if (!pendingOrder || !orderForm.reportValidity()) return;
+  if (!orderEndpoint) {
+    orderError.textContent = "Приём заказов ещё настраивается. Оплата пока недоступна — попробуй зайти позже.";
+    orderError.hidden = false;
     return;
   }
 
-  generateButton.disabled = true;
-  generateButton.textContent = "Готовим ваше поздравление…";
-  generationStatus.textContent = "Отправляю запрос на создание. Это может занять несколько минут.";
-
+  orderSubmit.disabled = true;
+  orderSubmit.textContent = "Готовим защищённую оплату…";
   try {
-    await requestMedia(payload);
-    guideTip.textContent = "Готово! Забирай файл и отправляй тому, кто тебе дорог.";
+    const response = await fetch(orderEndpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...pendingOrder,
+        customerEmail: customerEmail.value.trim()
+      }),
+      signal: AbortSignal.timeout(20000)
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(typeof result.message === "string"
+        ? result.message
+        : "Не удалось создать заказ. Попробуй ещё раз.");
+    }
+
+    const checkout = new URL(result.confirmationUrl);
+    const trustedHosts = ["yookassa.ru", "yoomoney.ru"];
+    if (checkout.protocol !== "https:"
+      || !trustedHosts.some((host) => checkout.hostname === host || checkout.hostname.endsWith(`.${host}`))) {
+      throw new Error("Сервис оплаты вернул недействительную ссылку.");
+    }
+    window.location.assign(checkout.href);
   } catch (error) {
-    generationStatus.textContent = `Не получилось создать файл. ${error.message}`;
-    formError.textContent = "Запрос остался на странице. Проверь подключение сервера и попробуй ещё раз.";
-    formError.hidden = false;
-    guideTip.textContent = "Похоже, волшебная мастерская пока занята. Запрос остался на месте — попробуй ещё раз чуть позже.";
+    orderError.textContent = error.message || "Не удалось подключиться к оплате. Попробуй ещё раз.";
+    orderError.hidden = false;
   } finally {
-    generateButton.disabled = false;
-    updateFormat();
+    orderSubmit.disabled = false;
+    orderSubmit.innerHTML = 'Перейти к оплате <span aria-hidden="true">↗</span>';
   }
 });
 
-copyButton.addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(output.innerText);
-    copyStatus.textContent = "Запрос скопирован.";
-  } catch {
-    const selection = window.getSelection();
-    const range = document.createRange();
-    range.selectNodeContents(output);
-    selection.removeAllRanges();
-    selection.addRange(range);
-    copyStatus.textContent = "Текст выделен — скопируй его.";
-  }
+closeOrderDialog.addEventListener("click", () => orderDialog.close());
+orderDialog.addEventListener("click", (event) => {
+  if (event.target === orderDialog) orderDialog.close();
 });
-
-editButton.addEventListener("click", () => {
-  result.hidden = true;
-  guide.hidden = false;
-  guideTip.textContent = fieldTips.format;
-  createSection.scrollIntoView({ behavior: "smooth", block: "start" });
+orderDialog.addEventListener("close", () => {
+  pendingOrder = undefined;
 });
 
 let audioContext;
@@ -314,4 +185,8 @@ soundToggle.addEventListener("click", async () => {
 });
 
 updateFormat();
-updateGuideStop();
+if (new URLSearchParams(window.location.search).get("payment") === "returned") {
+  paymentReturn.textContent = "Вы вернулись со страницы оплаты. Мы проверим статус; если платёж прошёл, заказ поступит в мастерскую, а результат отправим на указанный email.";
+  paymentReturn.hidden = false;
+  paymentReturn.scrollIntoView({ behavior: "smooth", block: "center" });
+}

@@ -1,72 +1,77 @@
-# Gemini video API
+# Заказы и оплата
 
-The Node.js service runs separately from GitHub Pages. It keeps the Gemini API
-key on the server, generates an MP4 with Gemini Omni Flash, and converts
-postcard requests to animated GIFs with FFmpeg.
+GitHub Pages обслуживает только сайт. Для заказов нужен отдельный Node.js API и
+база данных. Этот проект подготовлен для Railway + PostgreSQL: API создаёт
+платёж ЮKassa, сохраняет заявку и отправляет письмо владельцу только после
+проверки успешной оплаты через API ЮKassa. Данные банковской карты сайт не
+получает.
 
-When no API endpoint is configured, the website uses a manual Gemini workflow:
-it builds a video prompt that the visitor can copy into the Gemini app, then
-the video is generated and downloaded there. A Gemini AI Pro subscription does
-not provide the API key or pay for API calls.
+После оплаты владелец вручную создаёт поздравление и отправляет его на email
+клиента. Не отправляйте в чат или не добавляйте в файлы проекта секретные ключи,
+пароли приложений Gmail или данные карты.
 
-## Requirements
+## Подготовка Railway
 
-- A Gemini API key with access to `gemini-omni-1.2-flash` and API billing
-  enabled. Google AI Pro benefits in Gemini/Flow do not pay for API calls.
-- Google Cloud Run, Cloud Build, Artifact Registry, and Secret Manager enabled
-  in a Google Cloud project.
-- Node.js 22 and the Google Cloud CLI for local development and deployment.
+1. Создайте проект Railway и добавьте сервис PostgreSQL.
+2. Разверните Node.js сервис из этого проекта. `railway.json` выбирает
+   `Dockerfile` и `/healthz` для проверки готовности. Можно подключить GitHub
+   репозиторий в панели Railway или выполнить `railway login`, `railway link` и
+   `railway up` из папки проекта. CLI потребует авторизацию через ваш аккаунт.
+3. Подключите базу PostgreSQL к сервису API. В переменных сервиса API укажите
+   `DATABASE_URL`, ссылающийся на `DATABASE_URL` сервиса PostgreSQL, например
+   `${{Postgres.DATABASE_URL}}` (название ссылки должно совпасть с именем сервиса
+   базы в Railway).
+4. В переменные backend-сервиса добавьте:
+   - `YOOKASSA_SHOP_ID` — ID магазина;
+   - `YOOKASSA_SECRET_KEY` — секретный ключ ЮKassa;
+   - `OWNER_EMAIL` — адрес Gmail, на который отправлять оплаченные заказы;
+   - `GMAIL_USER` — адрес Gmail для отправки писем;
+   - `GMAIL_APP_PASSWORD` — пароль приложения Gmail;
+   - `PUBLIC_SITE_URL` — `https://aleshkagit.github.io/teplye-slova-new-year/`;
+   - `ALLOWED_ORIGINS` — `https://aleshkagit.github.io`.
 
-## Run locally
+Добавляйте значения только в панель Variables/Secrets Railway. Начинайте с
+тестового магазина ЮKassa. Для Gmail включите двухэтапную аутентификацию и
+создайте пароль приложения. Номер карты, срок действия и CVV не требуются.
+Куда ЮKassa перечисляет выручку, настройте в кабинете магазина по правилам
+вашего договора. Сайт не может переводить деньги на произвольную карту по её
+номеру.
 
-In PowerShell:
+## После развёртывания
+
+1. Откройте публичный домен сервиса и проверьте `/healthz`; ожидаемый ответ —
+   `{"status":"ok"}`.
+2. В настройках уведомлений магазина ЮKassa укажите
+   `https://BACKEND-DOMAIN/api/yookassa-webhook` и включите событие
+   `payment.succeeded`.
+3. В `index.html` установите в `meta[name="order-endpoint"]` адрес
+   `https://BACKEND-DOMAIN/api/orders`.
+4. Выполните тестовый заказ, проверьте возврат на сайт и получение письма
+   владельцем. Backend автоматически создаёт таблицу PostgreSQL при первом
+   обращении; незавершённые заказы удаляются через 7 дней, завершённые — через
+   30 дней.
+5. Только после успешного теста переключите магазин ЮKassa на боевой режим.
+
+## Локальная проверка
+
+Нужны Node.js 22 или новее и доступ к PostgreSQL. Установите зависимости и
+запустите тесты:
 
 ```powershell
-$env:GEMINI_API_KEY = "your-key"
-$env:ALLOWED_ORIGINS = "https://aleshkagit.github.io"
-npm start
+npm install
+npm test
 ```
 
-The health endpoint is `http://localhost:8080/healthz`. The generation endpoint
-is `http://localhost:8080/api/generate`.
+Для локального запуска задайте переменные окружения backend-сервиса и выполните
+`npm start`. Сервер слушает `PORT` хостинга или порт `8080`.
 
-## Deploy to Cloud Run
+## Важные замечания
 
-1. In Google AI Studio, create a Gemini API key for a project that has video
-   model access and API billing configured.
-2. In Google Cloud Console, select a project and enable Cloud Run, Cloud Build,
-   Artifact Registry, and Secret Manager. Create a Secret Manager secret named
-   `gemini-api-key` and add the API key as its value. Do not commit the key or
-   put it in frontend JavaScript.
-3. Grant the Cloud Run runtime service account permission to access the secret
-   (`roles/secretmanager.secretAccessor`).
-4. From the project root, deploy:
-
-   ```powershell
-   gcloud run deploy teplye-slova-api `
-     --source . `
-     --region asia-east1 `
-     --allow-unauthenticated `
-     --max 1 `
-     --concurrency 1 `
-     --timeout 300 `
-     --set-env-vars "ALLOWED_ORIGINS=https://aleshkagit.github.io" `
-     --set-secrets "GEMINI_API_KEY=gemini-api-key:latest"
-   ```
-
-5. Copy the Cloud Run service URL. Set the `generation-endpoint` meta tag in
-   `index.html` to `https://SERVICE-URL/api/generate`, then publish that change
-   to GitHub Pages.
-6. Open `https://SERVICE-URL/healthz` and confirm it returns `{"status":"ok"}`.
-
-## Cost and abuse controls
-
-Each accepted submission can incur a Gemini API video-generation charge.
-Requests are limited to three per client IP and ten in total per 24-hour window
-in each running instance. Cloud Run is capped at one instance and one concurrent
-request by the deploy command. The in-memory limits reset when the instance
-restarts or scales to zero, so they are not a hard spending cap. Set a Google
-Cloud budget alert and monitor Gemini API usage before widely sharing the site.
-
-Each accepted request, including a request whose generation later fails,
-consumes a limit slot to prevent repeated retries from incurring more charges.
+- Цены 99 ₽ и 299 ₽ определяются только сервером; данные из браузера не задают
+  сумму платежа.
+- Webhook не считается подтверждением сам по себе: backend повторно запрашивает
+  платёж у ЮKassa и сверяет статус, сумму, валюту и ID заказа.
+- Настройте правила выдачи чеков для своего магазина и опубликуйте условия
+  заказа и политику обработки персональных данных до сбора email.
+- Выберите в Railway тариф, на котором сервис API и PostgreSQL доступны для
+  обработки заказов и уведомлений без длительного простоя.

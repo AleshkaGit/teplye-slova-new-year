@@ -1,51 +1,52 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { makePrompt, validatePayload, getVideoData, server } = require("./server");
+const { buildOrderEmail, prices, server, validateOrder } = require("./server");
 
-const validPayload = {
+const validOrder = {
+  clientRequestId: "2f1e8ea6-5f80-4b79-9c2c-cdd125cf441b",
   format: "video",
   recipientName: "Егор",
   relation: "другу",
   character: "Дед Мороз",
   scene: "В лесу у горячего источника",
   wish: "Путешествий",
-  mood: "душевное"
+  mood: "душевное",
+  customerEmail: "customer@example.com"
 };
 
-test("validates required fields and supported formats", () => {
-  assert.equal(validatePayload(validPayload), null);
-  assert.match(validatePayload({ ...validPayload, format: "audio" }), /формат/i);
-  assert.match(validatePayload({ ...validPayload, scene: "" }), /обязательные поля/i);
-  assert.match(validatePayload({ ...validPayload, scene: "x".repeat(601) }), /слишком длинные/i);
+test("validates order fields and rejects unsupported values", () => {
+  assert.equal(validateOrder(validOrder), null);
+  assert.match(validateOrder({ ...validOrder, format: "audio" }), /формат/i);
+  assert.match(validateOrder({ ...validOrder, customerEmail: "not-an-email" }), /email/i);
+  assert.match(validateOrder({ ...validOrder, scene: "" }), /имя и сюжет/i);
+  assert.match(validateOrder({ ...validOrder, mood: "aggressive" }), /значения/i);
+  assert.match(validateOrder({ ...validOrder, clientRequestId: "not-a-uuid" }), /заказ/i);
 });
 
-test("builds a Russian prompt with optional wish and selected output style", () => {
-  const prompt = makePrompt(validPayload);
-  assert.match(prompt, /Егор/);
-  assert.match(prompt, /горячего источника/);
-  assert.match(prompt, /Путешествий/);
-  assert.match(prompt, /на русском языке/);
-  assert.match(makePrompt({ ...validPayload, format: "postcard", wish: "" }), /GIF-открытки/);
+test("uses fixed server prices regardless of any client-provided amount", () => {
+  assert.deepEqual(prices, { postcard: 99, video: 299 });
+  assert.equal(validateOrder({ ...validOrder, price: 1 }), null);
 });
 
-test("extracts inline video data only from model output steps", () => {
-  assert.equal(getVideoData({
-    steps: [
-      { type: "user_input", content: [{ type: "video", data: "bm90LXZpZGVv" }] },
-      { type: "model_output", content: [{ type: "video", data: "dmlkZW8=" }] }
-    ]
-  }).toString(), "video");
-  assert.equal(getVideoData({ steps: [] }), null);
+test("builds a plain-text and escaped HTML fulfillment email", () => {
+  const email = buildOrderEmail({
+    ...validOrder,
+    id: validOrder.clientRequestId,
+    price: 299,
+    recipientName: "<Егор>",
+    scene: "Сцена & чудо"
+  });
+  assert.match(email.text, /Email клиента для доставки: customer@example\.com/);
+  assert.match(email.text, /Оплата подтверждена: 299 ₽/);
+  assert.match(email.html, /&lt;Егор&gt;/);
+  assert.match(email.html, /Сцена &amp; чудо/);
+  assert.doesNotMatch(email.html, /<Егор>/);
 });
 
-test("serves health checks and rejects generation when the server key is missing", async (t) => {
-  const previousKey = process.env.GEMINI_API_KEY;
-  delete process.env.GEMINI_API_KEY;
+test("serves health checks and rejects invalid orders before payment setup", async (t) => {
   server.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
   t.after(async () => {
-    if (previousKey) process.env.GEMINI_API_KEY = previousKey;
-    else delete process.env.GEMINI_API_KEY;
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   });
 
@@ -55,14 +56,25 @@ test("serves health checks and rejects generation when the server key is missing
   assert.equal(health.status, 200);
   assert.deepEqual(await health.json(), { status: "ok" });
 
-  const response = await fetch(`${baseUrl}/api/generate`, {
+  const invalidOrder = await fetch(`${baseUrl}/api/orders`, {
     method: "POST",
     headers: {
       Origin: "https://aleshkagit.github.io",
       "Content-Type": "application/json"
     },
-    body: JSON.stringify(validPayload)
+    body: JSON.stringify({ ...validOrder, format: "invalid" })
   });
-  assert.equal(response.status, 503);
-  assert.match((await response.json()).message, /не настроен/i);
+  assert.equal(invalidOrder.status, 400);
+  assert.match((await invalidOrder.json()).message, /формат/i);
+
+  const validButUnconfiguredOrder = await fetch(`${baseUrl}/api/orders`, {
+    method: "POST",
+    headers: {
+      Origin: "https://aleshkagit.github.io",
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(validOrder)
+  });
+  assert.equal(validButUnconfiguredOrder.status, 503);
+  assert.match((await validButUnconfiguredOrder.json()).message, /не настроен/i);
 });

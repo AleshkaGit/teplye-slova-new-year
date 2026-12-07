@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f5f1e8">
+    <meta name="theme-color" content="#faf7f0">
     <meta name="description" content="Создайте персональное новогоднее поздравление в виде открытки или видео.">
-    <meta name="generation-endpoint" content="">
+    <meta name="order-endpoint" content="">
     <title>Тёплые слова — новогодние поздравления</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,35 +28,75 @@
     <main id="top">
       <section class="intro" aria-labelledby="page-title">
         <div class="intro__copy">
-          <p class="eyebrow"><span class="eyebrow__line"></span> Новый год начинается с заботы</p>
-          <h1 id="page-title">Волшебство,<br><em>сделанное для вас.</em></h1>
-          <p class="intro__lead">Выберите открытку или видео, придумайте сцену и героя — Дед Мороз поможет собрать поздравление, которое будет только вашим.</p>
-          <a class="text-link" href="#create">Начать с чистого листа <span aria-hidden="true">↓</span></a>
+          <p class="eyebrow"><span class="eyebrow__line"></span> Создай своё новогоднее поздравление</p>
+          <h1 id="page-title">Чудо начинается<br><em>с твоих слов.</em></h1>
+          <p class="intro__lead">Придумай, кто поздравит близкого, что ему пожелать и где случится маленькое чудо. Мы подготовим видео или открытку и отправим результат на почту.</p>
+          <a class="text-link" href="#create">Собрать поздравление <span aria-hidden="true">↓</span></a>
         </div>
         <div class="intro__art" aria-hidden="true">
-          <div class="sun-disc"></div>
-          <div class="tree tree--one"><i></i><i></i><i></i></div>
-          <div class="tree tree--two"><i></i><i></i><i></i></div>
-          <div class="snow snow--one"></div>
-          <div class="snow snow--two"></div>
-          <svg class="santa santa--hero" viewBox="0 0 230 280" role="img" aria-label="">
-            <path d="M66 91C73 44 131 25 168 65l15 54-113-2z" fill="#ad3028"/>
-            <path d="M64 93c-4-10-17-13-23-4-7 11 8 21 24 16M168 63c7-8 22-4 23 7 1 11-13 16-23 10" fill="#f3eee3" stroke="#ded5c7" stroke-width="4"/>
-            <path d="m76 101 93 1 9 37-107-2z" fill="#f1ece2"/>
-            <path d="M78 120c-3-15 13-27 30-28 25-2 52 6 62 23l-5 72-93-1z" fill="#b53930"/>
-            <path d="M96 112c7-14 40-20 57-3l11 30c-19 18-51 18-73 1z" fill="#f5efe4"/>
-            <path d="M83 183c12 5 64 7 90 0l17 53-124-2z" fill="#a92e28"/>
-            <path d="M76 230h43v13H72c-9 0-13-5-9-10 3-3 7-3 13-3M146 231h38c9 0 13 5 9 10-2 3-7 4-13 4h-43z" fill="#292820"/>
-            <path d="M108 119c2-3 6-4 9-1M145 118c2-3 6-4 9-1" fill="none" stroke="#43352d" stroke-linecap="round" stroke-width="3"/>
-            <path d="M126 123c-5 6-7 10-4 13 3 3 8 1 11-2" fill="#d58d71"/>
-            <path d="M118 144c7 5 17 6 24 0" fill="none" stroke="#9e3731" stroke-linecap="round" stroke-width="2"/>
-            <path d="M66 127c-12 11-15 27-9 37 6 8 17 7 25 1M166 128c13 3 23 14 24 27 1 11-6 19-17 20" fill="#b53930" stroke="#f1ece2" stroke-width="7" stroke-linecap="round"/>
-            <circle cx="60" cy="166" r="8" fill="#f2ece1"/>
-            <path d="M175 173c-5-7-11-3-10 3-7-2-10 5-4 9l8 7 8-8c5-6 3-12-2-11" fill="#dfb765"/>
-            <path d="M108 187h29v19h-29z" fill="#dfb765"/>
-            <path d="M120 189h6v15h-6z" fill="#a77534"/>
+          <svg class="holiday-stilllife" viewBox="0 0 760 520" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="winter-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#334f46"/>
+                <stop offset="1" stop-color="#9daea1"/>
+              </linearGradient>
+              <linearGradient id="envelope-paper" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#a43a30"/>
+                <stop offset="1" stop-color="#6f241f"/>
+              </linearGradient>
+              <filter id="print-shadow" x="-30%" y="-30%" width="160%" height="170%">
+                <feDropShadow dx="0" dy="20" stdDeviation="18" flood-color="#071e18" flood-opacity=".35"/>
+              </filter>
+              <clipPath id="print-window">
+                <rect x="187" y="84" width="424" height="288" rx="3"/>
+              </clipPath>
+            </defs>
+            <g transform="rotate(8 390 330)">
+              <rect x="116" y="270" width="500" height="210" rx="9" fill="url(#envelope-paper)"/>
+              <path d="m118 278 248 171 248-171M118 477l174-142m322 142L440 335" fill="none" stroke="#d99d5c" stroke-opacity=".7" stroke-width="3"/>
+              <path d="M338 390c-19-19 8-38 28-17 20-21 47-2 28 17l-28 26z" fill="#e1bd79"/>
+            </g>
+            <g transform="rotate(-7 400 240)" filter="url(#print-shadow)">
+              <rect x="162" y="54" width="472" height="390" rx="5" fill="#f1e7d4"/>
+              <g clip-path="url(#print-window)">
+                <rect x="187" y="84" width="424" height="288" fill="url(#winter-sky)"/>
+                <circle cx="518" cy="138" r="31" fill="#e8d6a5" opacity=".92"/>
+                <path d="M185 280 282 190l74 74 75-91 185 116v85H185z" fill="#516b60"/>
+                <path d="m185 304 123-66 86 55 77-41 140 70v51H185z" fill="#e4e6d9"/>
+                <path d="M187 333c90-34 154-7 214-15 70-10 129-5 210 24v30H187z" fill="#f4f0e4"/>
+                <g fill="#18382f">
+                  <path d="m232 288 30-83 30 83h-17l26 42h-77l25-42z"/>
+                  <path d="m518 284 24-67 24 67h-14l21 34h-61l21-34z"/>
+                  <path d="m462 300 18-51 19 51h-11l16 27h-48l16-27z"/>
+                </g>
+                <g stroke="#18382f" stroke-width="5" stroke-linejoin="round">
+                  <path d="M339 302v-67l55-42 57 42v72z" fill="#7f4934"/>
+                  <path d="m328 238 66-53 68 53z" fill="#4a3329"/>
+                </g>
+                <path d="m338 236 56-43 58 43" fill="none" stroke="#ece5d7" stroke-width="5"/>
+                <rect x="354" y="251" width="23" height="28" fill="#e8c77d"/>
+                <rect x="410" y="251" width="23" height="28" fill="#e8c77d"/>
+                <path d="M392 263v39" stroke="#302a25" stroke-width="4"/>
+                <g fill="#fffdf7" opacity=".9">
+                  <circle cx="227" cy="134" r="3"/><circle cx="291" cy="111" r="2"/>
+                  <circle cx="349" cy="153" r="2"/><circle cx="452" cy="119" r="3"/>
+                  <circle cx="567" cy="186" r="2"/><circle cx="498" cy="222" r="2"/>
+                </g>
+              </g>
+              <rect x="187" y="84" width="424" height="288" rx="3" fill="none" stroke="#fff9ed" stroke-opacity=".55" stroke-width="2"/>
+              <text x="192" y="411" fill="#254235" font-family="Georgia, serif" font-size="27" font-style="italic">С Новым годом</text>
+              <text x="493" y="411" fill="#89785e" font-family="Arial, sans-serif" font-size="10" letter-spacing="2">С ТЕПЛОМ</text>
+            </g>
+            <g fill="none" stroke="#a9b79e" stroke-linecap="round">
+              <path d="M511 44c61 48 109 96 186 128" stroke-width="5"/>
+              <path d="m536 62 3 42m16-28 1 48m17-35 2 44m19-29 1 45m20-29 1 43m21-26 1 42m20-28-2 41" stroke-width="3"/>
+              <path d="m559 76-32 19m61 0-35 22m65-3-35 23m69-4-34 23m64-6-31 24" stroke-width="3"/>
+            </g>
+            <path d="M696 0v83" stroke="#c79b57" stroke-width="2"/>
+            <circle cx="696" cy="119" r="35" fill="#c59852"/>
+            <circle cx="685" cy="107" r="10" fill="#f0d7a2" opacity=".55"/>
+            <path d="M685 83h22v9h-22z" fill="#b58a4c"/>
           </svg>
-          <p class="art-caption">Истории начинаются с одного желания.</p>
         </div>
         <div class="intro__meta"><span>01</span><span>Внимание — лучший подарок</span><span>RU / 2027</span></div>
       </section>
@@ -69,7 +109,7 @@
 
         <div class="form-layout">
           <form id="greeting-form">
-            <fieldset class="form-step" data-guide-stop="1">
+            <fieldset class="form-step">
               <legend><span class="step-number">01</span><span>Выберите формат</span></legend>
               <div class="format-switch" role="group" aria-label="Формат поздравления">
                 <label class="format-option">
@@ -83,10 +123,10 @@
                   <span class="format-option__detail">Персональный ролик</span>
                 </label>
               </div>
-              <p class="format-note" id="format-note" aria-live="polite">Сначала выбери, какой подарок мы будем готовить.</p>
+              <p class="format-note" id="format-note" aria-live="polite">Сначала выбери формат подарка.</p>
             </fieldset>
 
-            <fieldset class="form-step" data-guide-stop="2">
+            <fieldset class="form-step">
               <legend><span class="step-number">02</span><span>Кого поздравляем?</span></legend>
               <div class="field-row">
                 <label class="field">
@@ -119,7 +159,7 @@
               </label>
             </fieldset>
 
-            <fieldset class="form-step" data-guide-stop="3">
+            <fieldset class="form-step">
               <legend><span class="step-number">03</span><span>Расскажите, что происходит</span></legend>
               <label class="field">
                 <span>Место, действие и маленькие детали вашей истории</span>
@@ -132,7 +172,7 @@
               </label>
             </fieldset>
 
-            <fieldset class="form-step" data-guide-stop="4">
+            <fieldset class="form-step">
               <legend><span class="step-number">04</span><span>Выберите настроение</span></legend>
               <div class="mood-options" role="group" aria-label="Настроение поздравления">
                 <label class="mood-option"><input type="radio" name="mood" value="душевное" required><span>Душевное</span></label>
@@ -144,57 +184,40 @@
 
             <div class="form-actions">
               <button class="generate-button" id="generate-button" type="submit">Сначала выбери формат <span aria-hidden="true">↗</span></button>
-              <span class="privacy-note">Ответы не отправляются без твоего действия.</span>
+              <span class="privacy-note">Перед оплатой укажешь email для готового поздравления.</span>
             </div>
-            <p class="form-error" id="form-error" role="status" hidden></p>
           </form>
         </div>
       </section>
 
-      <section class="result" id="result" aria-labelledby="result-title" hidden>
-        <div class="result__rule"></div>
-        <p class="eyebrow"><span class="eyebrow__line"></span> Запрос готов к волшебству</p>
-        <h2 id="result-title">Ваша история<br><em>собрана.</em></h2>
-        <div class="letter">
-          <p class="letter__date" id="result-format">Формат поздравления</p>
-          <div id="greeting-output" class="letter__body"></div>
-          <p class="generation-status" id="generation-status" role="status"></p>
-        </div>
-        <div class="result__actions">
-          <button class="text-button" id="copy-button" type="button">Скопировать промпт <span aria-hidden="true">↗</span></button>
-          <a class="text-button" id="open-gemini-link" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Открыть Gemini <span aria-hidden="true">↗</span></a>
-          <a class="text-button download-link" id="download-link" hidden>Скачать файл <span aria-hidden="true">↓</span></a>
-          <button class="text-button text-button--muted" id="edit-button" type="button">Изменить историю</button>
-        </div>
-        <span class="copy-status" id="copy-status" aria-live="polite"></span>
-      </section>
+      <p class="payment-return" id="payment-return" role="status" hidden></p>
     </main>
 
-    <aside class="guide" id="guide" data-stop="0" aria-label="Дед Мороз подсказывает">
-      <div class="guide__portrait" aria-hidden="true">
-        <svg class="santa santa--guide" viewBox="0 0 230 280">
-          <path d="M66 91C73 44 131 25 168 65l15 54-113-2z" fill="#ad3028"/>
-          <path d="M64 93c-4-10-17-13-23-4-7 11 8 21 24 16M168 63c7-8 22-4 23 7 1 11-13 16-23 10" fill="#f3eee3" stroke="#ded5c7" stroke-width="4"/>
-          <path d="m76 101 93 1 9 37-107-2z" fill="#f1ece2"/>
-          <path d="M78 120c-3-15 13-27 30-28 25-2 52 6 62 23l-5 72-93-1z" fill="#b53930"/>
-          <path d="M96 112c7-14 40-20 57-3l11 30c-19 18-51 18-73 1z" fill="#f5efe4"/>
-          <path d="M83 183c12 5 64 7 90 0l17 53-124-2z" fill="#a92e28"/>
-          <path d="M76 230h43v13H72c-9 0-13-5-9-10 3-3 7-3 13-3M146 231h38c9 0 13 5 9 10-2 3-7 4-13 4h-43z" fill="#292820"/>
-          <path d="M108 119c2-3 6-4 9-1M145 118c2-3 6-4 9-1" fill="none" stroke="#43352d" stroke-linecap="round" stroke-width="3"/>
-          <path d="M126 123c-5 6-7 10-4 13 3 3 8 1 11-2" fill="#d58d71"/>
-          <path d="M118 144c7 5 17 6 24 0" fill="none" stroke="#9e3731" stroke-linecap="round" stroke-width="2"/>
-          <path d="M66 127c-12 11-15 27-9 37 6 8 17 7 25 1M166 128c13 3 23 14 24 27 1 11-6 19-17 20" fill="#b53930" stroke="#f1ece2" stroke-width="7" stroke-linecap="round"/>
-          <circle cx="60" cy="166" r="8" fill="#f2ece1"/>
-          <path d="M175 173c-5-7-11-3-10 3-7-2-10 5-4 9l8 7 8-8c5-6 3-12-2-11" fill="#dfb765"/>
-          <path d="M108 187h29v19h-29z" fill="#dfb765"/>
-          <path d="M120 189h6v15h-6z" fill="#a77534"/>
-        </svg>
+    <dialog class="order-dialog" id="order-dialog" aria-labelledby="order-dialog-title">
+      <div class="order-dialog__content">
+        <button class="order-dialog__close" id="close-order-dialog" type="button" aria-label="Закрыть окно">×</button>
+        <p class="eyebrow"><span class="eyebrow__line"></span> Последний шаг</p>
+        <h2 id="order-dialog-title">Куда отправить<br><em>готовое поздравление?</em></h2>
+        <p class="order-dialog__intro">Укажи email для доставки. После успешной оплаты заявка с твоей историей поступит в мастерскую.</p>
+        <div class="order-dialog__summary">
+          <span id="order-format-label">Новогоднее видео</span>
+          <strong id="order-price">299 ₽</strong>
+        </div>
+        <form class="order-form" id="order-form">
+          <label class="field" for="customer-email">
+            <span>Твой email</span>
+            <input id="customer-email" name="customerEmail" type="email" placeholder="name@example.com" autocomplete="email" maxlength="254" required>
+          </label>
+          <label class="order-consent">
+            <input name="consent" type="checkbox" required>
+            <span>Согласен(на) передать email и данные заказа для его выполнения.</span>
+          </label>
+          <p class="order-dialog__security">Оплата откроется на защищённой странице ЮKassa. Данные карты сайт не получает.</p>
+          <button class="generate-button order-submit" id="order-submit" type="submit">Перейти к оплате <span aria-hidden="true">↗</span></button>
+          <p class="order-error" id="order-error" role="status" hidden></p>
+        </form>
       </div>
-      <div class="guide__bubble">
-        <p class="guide__label">Дед Мороз говорит</p>
-        <p class="guide__tip" id="guide-tip" aria-live="polite">Ну что, начнём? Выбирай, какой подарок готовим.</p>
-      </div>
-    </aside>
+    </dialog>
 
     <div class="winter-scene" aria-hidden="true">
       <div class="winter-tree winter-tree--left"><i></i><i></i><i></i><span></span><b></b><b></b><b></b></div>
@@ -207,6 +230,6 @@
     </div>
 
     <footer class="footer"><span>Тёплые слова</span><span>Пусть новый год будет ближе.</span><a href="#top">Наверх ↑</a></footer>
-    <script src="app.js?v=manual-gemini-20261207"></script>
+    <script src="app.js?v=orders-modal-20261207"></script>
   </body>
 </html>
