@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=yookassa-widget-20261208">
   </head>
   <body>
     <header class="topbar">
@@ -212,10 +212,11 @@
             <input name="consent" type="checkbox" required>
             <span>Согласен(на) передать email и данные заказа для его выполнения.</span>
           </label>
-          <p class="order-dialog__security">Оплата откроется на защищённой странице ЮKassa. Данные карты сайт не получает.</p>
-          <button class="generate-button order-submit" id="order-submit" type="submit">Перейти к оплате <span aria-hidden="true">↗</span></button>
+          <p class="order-dialog__security">Оплата проходит в защищённой форме ЮKassa. Данные карты сайт не получает.</p>
+          <button class="generate-button order-submit" id="order-submit" type="submit">Открыть форму оплаты <span aria-hidden="true">↗</span></button>
           <p class="order-error" id="order-error" role="status" hidden></p>
         </form>
+        <div class="payment-widget" id="payment-widget" hidden></div>
       </div>
     </dialog>
 
@@ -230,6 +231,7 @@
     </div>
 
     <footer class="footer"><span>Тёплые слова</span><span>ИНН:226801638958</span><a href="#top">Наверх ↑</a></footer>
-    <script src="app.js?v=orders-modal-20261207"></script>
+    <script src="https://yookassa.ru/checkout-widget/v1/checkout-widget.js"></script>
+    <script src="app.js?v=yookassa-widget-20261208"></script>
   </body>
 </html>

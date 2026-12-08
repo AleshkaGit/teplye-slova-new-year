@@ -98,6 +98,8 @@ h2 { font-size: clamp(38px, 4.5vw, 56px); line-height: 1.12; }
 .order-submit:disabled { cursor: wait; opacity: .7; transform: none; }
 .order-error { margin: 0; color: var(--red-dark); font-size: 11px; line-height: 1.6; }
 .order-error[hidden] { display: none; }
+.payment-widget { min-width: 288px; max-height: calc(100dvh - 80px); overflow: auto; }
+.payment-widget[hidden] { display: none; }
 .payment-return { position: relative; z-index: 1; max-width: 900px; margin: 35px auto; padding: 16px 20px; border-left: 2px solid var(--green); background: #fff; color: var(--green); font-size: 12px; line-height: 1.7; }
 .payment-return[hidden] { display: none; }
 .footer { min-height: 74px; padding: 0 7.3%; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); color: #888275; font-size: 10px; }

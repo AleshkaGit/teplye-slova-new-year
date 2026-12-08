@@ -112,10 +112,12 @@ async function getDatabase() {
         email_status TEXT NOT NULL,
         payment_id TEXT,
         confirmation_url TEXT,
+        confirmation_token TEXT,
         email_sending_at TIMESTAMPTZ,
         email_sent_at TIMESTAMPTZ
       );
       CREATE INDEX IF NOT EXISTS orders_expires_at_idx ON orders (expires_at);
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS confirmation_token TEXT;
     `).then(() => databasePool).catch((error) => {
       databaseReady = undefined;
       throw error;
@@ -131,6 +133,16 @@ function requireEnvironment(names) {
   }
 }
 
+function buildPaymentRequest(orderId, format, price) {
+  return {
+    amount: { value: `${price}.00`, currency: "RUB" },
+    capture: true,
+    confirmation: { type: "embedded" },
+    description: `Новогоднее поздравление: ${format === "video" ? "видео" : "открытка"}`,
+    metadata: { order_id: orderId }
+  };
+}
+
 function allowOrder(clientKey) {
   const now = Date.now();
   const current = rateLimits.get(clientKey);
@@ -141,20 +153,6 @@ function allowOrder(clientKey) {
   if (current.count >= MAX_ORDERS_PER_WINDOW) return false;
   current.count += 1;
   return true;
-}
-
-function getReturnUrl() {
-  let returnUrl;
-  try {
-    returnUrl = new URL(process.env.PUBLIC_SITE_URL);
-  } catch {
-    throw Object.assign(new Error("Приём заказов пока не настроен."), { status: 503 });
-  }
-  if (returnUrl.protocol !== "https:" || !allowedOrigins.has(returnUrl.origin)) {
-    throw Object.assign(new Error("Приём заказов пока не настроен."), { status: 503 });
-  }
-  returnUrl.searchParams.set("payment", "returned");
-  return returnUrl.href;
 }
 
 async function yookassaRequest(pathname, { method = "GET", body, idempotencyKey } = {}) {
@@ -266,7 +264,6 @@ async function createOrder(payload) {
     "GMAIL_USER",
     "GMAIL_APP_PASSWORD",
     "OWNER_EMAIL",
-    "PUBLIC_SITE_URL",
     "DATABASE_URL"
   ]);
 
@@ -275,6 +272,7 @@ async function createOrder(payload) {
   const price = prices[payload.format];
   const client = await database.connect();
   let existingConfirmationUrl;
+  let existingConfirmationToken;
   try {
     await client.query("BEGIN");
     const inserted = await client.query(
@@ -300,7 +298,7 @@ async function createOrder(payload) {
 
     if (inserted.rowCount === 0) {
       const { rows } = await client.query(
-        `SELECT status, confirmation_url, format, price, customer_email, recipient_name,
+        `SELECT status, confirmation_url, confirmation_token, format, price, customer_email, recipient_name,
           relation, character_name, scene, wish, mood
          FROM orders WHERE id = $1 FOR UPDATE`,
         [orderId]
@@ -322,7 +320,9 @@ async function createOrder(payload) {
           { status: 409 }
         );
       }
-      if (saved.confirmation_url && saved.status === "waiting_payment") {
+      if (saved.confirmation_token && saved.status === "waiting_payment") {
+        existingConfirmationToken = saved.confirmation_token;
+      } else if (saved.confirmation_url && saved.status === "waiting_payment") {
         existingConfirmationUrl = saved.confirmation_url;
       } else if (saved.status === "creation_failed") {
         await client.query("UPDATE orders SET status = 'creating' WHERE id = $1", [orderId]);
@@ -341,37 +341,25 @@ async function createOrder(payload) {
     client.release();
   }
   if (existingConfirmationUrl) return { confirmationUrl: existingConfirmationUrl };
+  if (existingConfirmationToken) return { confirmationToken: existingConfirmationToken };
 
   try {
     const payment = await yookassaRequest("/payments", {
       method: "POST",
       idempotencyKey: orderId,
-      body: {
-        amount: { value: `${price}.00`, currency: "RUB" },
-        capture: true,
-        confirmation: { type: "redirect", return_url: getReturnUrl() },
-        description: `Новогоднее поздравление: ${payload.format === "video" ? "видео" : "открытка"}`,
-        metadata: { order_id: orderId }
-      }
+      body: buildPaymentRequest(orderId, payload.format, price)
     });
     if (typeof payment.id !== "string"
-      || typeof payment.confirmation?.confirmation_url !== "string") {
+      || typeof payment.confirmation?.confirmation_token !== "string") {
       throw Object.assign(new Error("Сервис оплаты вернул некорректный ответ."), { status: 502 });
     }
 
-    const confirmationUrl = new URL(payment.confirmation.confirmation_url);
-    const trustedHosts = ["yookassa.ru", "yoomoney.ru"];
-    if (confirmationUrl.protocol !== "https:"
-      || !trustedHosts.some((host) => confirmationUrl.hostname === host
-        || confirmationUrl.hostname.endsWith(`.${host}`))) {
-      throw Object.assign(new Error("Сервис оплаты вернул недействительную ссылку."), { status: 502 });
-    }
     await database.query(
-      `UPDATE orders SET payment_id = $2, confirmation_url = $3, status = 'waiting_payment'
+      `UPDATE orders SET payment_id = $2, confirmation_token = $3, status = 'waiting_payment'
        WHERE id = $1`,
-      [orderId, payment.id, confirmationUrl.href]
+      [orderId, payment.id, payment.confirmation.confirmation_token]
     );
-    return { confirmationUrl: confirmationUrl.href };
+    return { confirmationToken: payment.confirmation.confirmation_token };
   } catch (error) {
     await database.query("UPDATE orders SET status = 'creation_failed' WHERE id = $1", [orderId]);
     throw error;
@@ -570,6 +558,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  buildPaymentRequest,
   buildOrderEmail,
   prices,
   processPaymentNotification,

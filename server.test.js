@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { buildOrderEmail, prices, server, validateOrder } = require("./server");
+const { buildOrderEmail, buildPaymentRequest, prices, server, validateOrder } = require("./server");
 
 const validOrder = {
   clientRequestId: "2f1e8ea6-5f80-4b79-9c2c-cdd125cf441b",
@@ -26,6 +26,23 @@ test("validates order fields and rejects unsupported values", () => {
 test("uses fixed server prices regardless of any client-provided amount", () => {
   assert.deepEqual(prices, { postcard: 99, video: 299 });
   assert.equal(validateOrder({ ...validOrder, price: 1 }), null);
+});
+
+test("creates embedded YooKassa payments at the fixed server price", () => {
+  assert.deepEqual(buildPaymentRequest(validOrder.clientRequestId, "postcard", prices.postcard), {
+    amount: { value: "99.00", currency: "RUB" },
+    capture: true,
+    confirmation: { type: "embedded" },
+    description: "Новогоднее поздравление: открытка",
+    metadata: { order_id: validOrder.clientRequestId }
+  });
+  assert.deepEqual(buildPaymentRequest(validOrder.clientRequestId, "video", prices.video), {
+    amount: { value: "299.00", currency: "RUB" },
+    capture: true,
+    confirmation: { type: "embedded" },
+    description: "Новогоднее поздравление: видео",
+    metadata: { order_id: validOrder.clientRequestId }
+  });
 });
 
 test("builds a plain-text and escaped HTML fulfillment email", () => {

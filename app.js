@@ -8,12 +8,14 @@ const orderPrice = document.querySelector("#order-price");
 const customerEmail = document.querySelector("#customer-email");
 const orderSubmit = document.querySelector("#order-submit");
 const orderError = document.querySelector("#order-error");
+const paymentWidgetContainer = document.querySelector("#payment-widget");
 const closeOrderDialog = document.querySelector("#close-order-dialog");
 const paymentReturn = document.querySelector("#payment-return");
 const soundToggle = document.querySelector("#sound-toggle");
 const soundStatus = document.querySelector("#sound-status");
 const orderEndpoint = document.querySelector('meta[name="order-endpoint"]').content.trim();
 let pendingOrder;
+let checkoutWidget;
 
 const formatDetails = {
   postcard: {
@@ -84,6 +86,11 @@ orderForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   orderError.hidden = true;
   if (!pendingOrder || !orderForm.reportValidity()) return;
+  if (!window.YooMoneyCheckoutWidget) {
+    orderError.textContent = "Не удалось загрузить форму ЮKassa. Обнови страницу и попробуй ещё раз.";
+    orderError.hidden = false;
+    return;
+  }
   if (!orderEndpoint) {
     orderError.textContent = "Приём заказов ещё настраивается. Оплата пока недоступна — попробуй зайти позже.";
     orderError.hidden = false;
@@ -91,7 +98,7 @@ orderForm.addEventListener("submit", async (event) => {
   }
 
   orderSubmit.disabled = true;
-  orderSubmit.textContent = "Готовим защищённую оплату…";
+  orderSubmit.textContent = "Готовим форму оплаты…";
   try {
     const response = await fetch(orderEndpoint, {
       method: "POST",
@@ -109,19 +116,47 @@ orderForm.addEventListener("submit", async (event) => {
         : "Не удалось создать заказ. Попробуй ещё раз.");
     }
 
-    const checkout = new URL(result.confirmationUrl);
-    const trustedHosts = ["yookassa.ru", "yoomoney.ru"];
-    if (checkout.protocol !== "https:"
-      || !trustedHosts.some((host) => checkout.hostname === host || checkout.hostname.endsWith(`.${host}`))) {
-      throw new Error("Сервис оплаты вернул недействительную ссылку.");
+    if (typeof result.confirmationToken !== "string" || !result.confirmationToken) {
+      if (typeof result.confirmationUrl === "string") {
+        const checkout = new URL(result.confirmationUrl);
+        const trustedHosts = ["yookassa.ru", "yoomoney.ru"];
+        if (checkout.protocol === "https:"
+          && trustedHosts.some((host) => checkout.hostname === host
+            || checkout.hostname.endsWith(`.${host}`))) {
+          window.location.assign(checkout.href);
+          return;
+        }
+      }
+      throw new Error("Сервис оплаты вернул некорректный ответ.");
     }
-    window.location.assign(checkout.href);
+
+    const returnUrl = new URL(window.location.pathname, window.location.origin);
+    returnUrl.searchParams.set("payment", "returned");
+    checkoutWidget = new window.YooMoneyCheckoutWidget({
+      confirmation_token: result.confirmationToken,
+      return_url: returnUrl.href,
+      error_callback: () => {
+        orderError.textContent = "Не удалось открыть форму ЮKassa. Попробуй ещё раз.";
+        orderError.hidden = false;
+        paymentWidgetContainer.hidden = true;
+        orderForm.hidden = false;
+        checkoutWidget?.destroy();
+        checkoutWidget = undefined;
+      }
+    });
+    orderForm.hidden = true;
+    paymentWidgetContainer.hidden = false;
+    await checkoutWidget.render("payment-widget");
   } catch (error) {
     orderError.textContent = error.message || "Не удалось подключиться к оплате. Попробуй ещё раз.";
     orderError.hidden = false;
+    paymentWidgetContainer.hidden = true;
+    orderForm.hidden = false;
+    checkoutWidget?.destroy();
+    checkoutWidget = undefined;
   } finally {
     orderSubmit.disabled = false;
-    orderSubmit.innerHTML = 'Перейти к оплате <span aria-hidden="true">↗</span>';
+    orderSubmit.innerHTML = 'Открыть форму оплаты <span aria-hidden="true">↗</span>';
   }
 });
 
@@ -130,6 +165,12 @@ orderDialog.addEventListener("click", (event) => {
   if (event.target === orderDialog) orderDialog.close();
 });
 orderDialog.addEventListener("close", () => {
+  checkoutWidget?.destroy();
+  checkoutWidget = undefined;
+  paymentWidgetContainer.replaceChildren();
+  paymentWidgetContainer.hidden = true;
+  orderForm.hidden = false;
+  orderError.hidden = true;
   pendingOrder = undefined;
 });
 
